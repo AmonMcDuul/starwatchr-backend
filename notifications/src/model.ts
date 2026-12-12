@@ -15,6 +15,12 @@ export interface Subscription {
   updatedAt: number;
   expires?: number;
 }
+export interface AuroraNote {
+  kp: number;
+  level: 1 | 2;
+  time: number;
+  direction: 'north' | 'south';
+}
 export interface Job {
   id: string;
   kind: 'evaluate' | 'advice' | 'confirm' | 'manage';
@@ -27,6 +33,8 @@ export interface Job {
   leaseUntil?: number;
   lease?: string;
   advice?: Advice;
+  /** Aurora chance during the night's dark hours, recorded when the advice was made. */
+  aurora?: AuroraNote;
   token?: string;
   providerId?: string;
   sentAt?: number;

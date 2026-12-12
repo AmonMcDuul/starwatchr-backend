@@ -37,6 +37,14 @@ export function valueRange(min: number | null, max: number | null, unit: string)
     high = Math.round(max);
   return (low === high ? String(low) : `${low}–${high}`) + unit;
 }
+/** Seeing on the app's 1–8 scale, e.g. "5–6/8". */
+export function seeingLabel(min: number | null, max: number | null): string {
+  return valueRange(min, max, '/8');
+}
+/** Transparency 1–3 as a word; the worst value of the window. */
+export function transparencyLabel(value: number | null): string {
+  return value === null ? '—' : (['Low', 'Medium', 'High'][Math.round(value) - 1] ?? '—');
+}
 export function durationLabel(minutes: number): string {
   const hours = Math.floor(minutes / 60),
     remainder = Math.round(minutes % 60);

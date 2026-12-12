@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Validation;
 
 namespace Core.Entities.EmailModels;
 
@@ -7,7 +8,7 @@ public sealed class NotificationEmail
     [Required, RegularExpression("^[a-f0-9]{64}$")]
     public string DeliveryId { get; set; } = string.Empty;
 
-    [Required, EmailAddress, StringLength(254)]
+    [Required, SingleMailbox, StringLength(SingleMailbox.MaxLength)]
     public string ToEmail { get; set; } = string.Empty;
 
     [Required, StringLength(500)]

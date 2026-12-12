@@ -1,7 +1,7 @@
 import { Body, Equator, Horizon, Observer, Illumination, MoonPhase } from 'astronomy-engine';
 import { SEEING_LEVELS, SeeingLevel, seeingIndex } from './seeing';
 
-export const ENGINE_VERSION = '1.3.0';
+export const ENGINE_VERSION = '1.4.2';
 export type Profile = 'general' | 'deep-sky' | 'moon-planets';
 export type Equipment = 'eyes' | 'binoculars' | 'telescope';
 export interface Place {
@@ -73,6 +73,10 @@ export interface Slot {
   reasons: string[];
   score: number | null;
   dewRisk: boolean;
+  /** Indicative seeing 1–8 (8 = steady). Absent in reports saved before engine 1.4.0. */
+  seeing?: number | null;
+  /** Transparency 1–3 (3 = high). Absent in reports saved before engine 1.4.0. */
+  transparency?: number | null;
 }
 export interface Window {
   start: number;
@@ -446,6 +450,8 @@ export function buildConditions(
         reasons,
         score: metrics.score,
         dewRisk: w.temperature !== null && w.dewPoint !== null && w.temperature - w.dewPoint <= 2,
+        seeing: metrics.seeing,
+        transparency: metrics.transparency,
       });
     }
   const windows: Window[] = [];

@@ -11,7 +11,9 @@
       "code": "M",
       "messierNumber": 1,
       "name": "Crab Nebula",
-      "alternateNames": [],
+      "alternateNames": [
+        "Taurus A"
+      ],
       "NGC": "NGC 1952",
       "type": "Supernova Remnant",
       "constellation": "Taurus",
@@ -150,7 +152,7 @@
       "alternateNames": [],
       "NGC": "NGC 6333",
       "type": "Globular Cluster",
-      "constellation": "Ophiucus",
+      "constellation": "Ophiuchus",
       "rightAscension": "17:19:11.78",
       "declination": "-18:30:58.5",
       "magnitude": 7.7,
@@ -167,7 +169,7 @@
       "alternateNames": [],
       "NGC": "NGC 6254",
       "type": "Globular Cluster",
-      "constellation": "Ophiucus",
+      "constellation": "Ophiuchus",
       "rightAscension": "16:57:08.99",
       "declination": "-04:05:57.6",
       "magnitude": 6.6,
@@ -201,7 +203,7 @@
       "alternateNames": [],
       "NGC": "NGC 6218",
       "type": "Globular Cluster",
-      "constellation": "Ophiucus",
+      "constellation": "Ophiuchus",
       "rightAscension": "16:47:14.52",
       "declination": "-01:56:52.2",
       "magnitude": 6.7,
@@ -215,7 +217,9 @@
       "code": "M",
       "messierNumber": 13,
       "name": "Hercules Globular Cluster",
-      "alternateNames": [],
+      "alternateNames": [
+        "Great Globular Cluster in Hercules"
+      ],
       "NGC": "NGC 6205",
       "type": "Globular Cluster",
       "constellation": "Hercules",
@@ -235,7 +239,7 @@
       "alternateNames": [],
       "NGC": "NGC 6402",
       "type": "Globular Cluster",
-      "constellation": "Ophiucus",
+      "constellation": "Ophiuchus",
       "rightAscension": "17:37:36.16",
       "declination": "-03:14:45.3",
       "magnitude": 7.6,
@@ -265,11 +269,14 @@
     "M16": {
       "code": "M",
       "messierNumber": 16,
-      "name": "Eagle Nebula Cluster",
-      "alternateNames": [],
+      "name": "Eagle Nebula",
+      "alternateNames": [
+        "Star Queen Nebula",
+        "Pillars of Creation"
+      ],
       "NGC": "NGC 6611",
       "type": "Open Cluster",
-      "constellation": "Serpens Claudia",
+      "constellation": "Serpens Cauda",
       "rightAscension": "18:18:48.17",
       "declination": "-13:48:26.0",
       "magnitude": 6.4,
@@ -323,7 +330,7 @@
       "alternateNames": [],
       "NGC": "NGC 6273",
       "type": "Globular Cluster",
-      "constellation": "Ophiucus",
+      "constellation": "Ophiuchus",
       "rightAscension": "17:02:37.68",
       "declination": "-26:16:04.6",
       "magnitude": 6.8,
@@ -371,7 +378,9 @@
       "code": "M",
       "messierNumber": 22,
       "name": "NGC 6656",
-      "alternateNames": [],
+      "alternateNames": [
+        "Great Sagittarius Cluster"
+      ],
       "NGC": "NGC 6656",
       "type": "Globular Cluster",
       "constellation": "Sagittarius",
@@ -404,8 +413,10 @@
     "M24": {
       "code": "M",
       "messierNumber": 24,
-      "name": "Milky Way Patch",
-      "alternateNames": [],
+      "name": "Sagittarius Star Cloud",
+      "alternateNames": [
+        "Small Sagittarius Star Cloud"
+      ],
       "NGC": "NGC 6603",
       "type": "Star Cloud",
       "constellation": "Sagittarius",
@@ -456,7 +467,9 @@
       "code": "M",
       "messierNumber": 27,
       "name": "Dumbbell Nebula",
-      "alternateNames": [],
+      "alternateNames": [
+        "Apple Core Nebula"
+      ],
       "NGC": "NGC 6853",
       "type": "Planetary Nebula",
       "constellation": "Vulpecula",
@@ -524,7 +537,9 @@
       "code": "M",
       "messierNumber": 31,
       "name": "Andromeda Galaxy",
-      "alternateNames": [],
+      "alternateNames": [
+        "Andromeda Nebula"
+      ],
       "NGC": "NGC 224",
       "type": "Spiral Galaxy",
       "constellation": "Andromeda",
@@ -532,7 +547,7 @@
       "declination": "+41:16:08.6",
       "magnitude": 3.4,
       "size": "180.0' x 63.0'",
-      "distance": 2900000,
+      "distance": 2500000,
       "viewingSeason": "Autumn",
       "viewingDifficulty": "Easy",
       "image": "/assets/dso/messier/M31.webp"
@@ -540,8 +555,10 @@
     "M32": {
       "code": "M",
       "messierNumber": 32,
-      "name": "Satellite of M31",
-      "alternateNames": [],
+      "name": "NGC 221",
+      "alternateNames": [
+        "Satellite of M31"
+      ],
       "NGC": "NGC 221",
       "type": "Elliptical Galaxy",
       "constellation": "Andromeda",
@@ -549,7 +566,7 @@
       "declination": "+40:51:55.0",
       "magnitude": 8.1,
       "size": "7.6' x 5.8'",
-      "distance": 2900000,
+      "distance": 2500000,
       "viewingSeason": "Autumn",
       "viewingDifficulty": "Easy",
       "image": "/assets/dso/messier/M32.webp"
@@ -609,7 +626,9 @@
       "code": "M",
       "messierNumber": 36,
       "name": "NGC 1960",
-      "alternateNames": [],
+      "alternateNames": [
+        "Pinwheel Cluster"
+      ],
       "NGC": "NGC 1960",
       "type": "Open Cluster",
       "constellation": "Auriga",
@@ -643,7 +662,9 @@
       "code": "M",
       "messierNumber": 38,
       "name": "NGC 1912",
-      "alternateNames": [],
+      "alternateNames": [
+        "Starfish Cluster"
+      ],
       "NGC": "NGC 1912",
       "type": "Open Cluster",
       "constellation": "Auriga",
@@ -676,7 +697,7 @@
     "M40": {
       "code": "M",
       "messierNumber": 40,
-      "name": "Winecke 4",
+      "name": "Winnecke 4",
       "alternateNames": [],
       "type": "Double Star",
       "constellation": "Ursa Major",
@@ -693,7 +714,9 @@
       "code": "M",
       "messierNumber": 41,
       "name": "NGC 2287",
-      "alternateNames": [],
+      "alternateNames": [
+        "Little Beehive Cluster"
+      ],
       "NGC": "NGC 2287",
       "type": "Open Cluster",
       "constellation": "Canis Major",
@@ -710,7 +733,9 @@
       "code": "M",
       "messierNumber": 42,
       "name": "Orion Nebula",
-      "alternateNames": [],
+      "alternateNames": [
+        "Great Orion Nebula"
+      ],
       "NGC": "NGC 1976",
       "type": "Diffuse Nebula",
       "constellation": "Orion",
@@ -773,7 +798,7 @@
       "declination": "+24:06:57.9",
       "magnitude": 1.6,
       "size": "120.0'",
-      "distance": 380,
+      "distance": 444,
       "viewingSeason": "Winter",
       "viewingDifficulty": "Very Easy",
       "image": "/assets/dso/messier/M45.webp"
@@ -853,7 +878,7 @@
       "alternateNames": [],
       "NGC": "NGC 2323",
       "type": "Open Cluster",
-      "constellation": "Monocerus",
+      "constellation": "Monoceros",
       "rightAscension": "07:02:40.47",
       "declination": "-08:21:50.5",
       "magnitude": 6.3,
@@ -867,7 +892,9 @@
       "code": "M",
       "messierNumber": 51,
       "name": "Whirlpool Galaxy",
-      "alternateNames": [],
+      "alternateNames": [
+        "Whirlpool"
+      ],
       "NGC": "NGC 5194",
       "type": "Spiral Galaxy",
       "constellation": "Canes Venatici",
@@ -875,7 +902,7 @@
       "declination": "+47:11:42.6",
       "magnitude": 8.4,
       "size": "11.0' x 7.8'",
-      "distance": 37000000,
+      "distance": 31000000,
       "viewingSeason": "Spring",
       "viewingDifficulty": "Moderate",
       "image": "/assets/dso/messier/M51.webp"
@@ -1057,7 +1084,7 @@
       "alternateNames": [],
       "NGC": "NGC 6266",
       "type": "Globular Cluster",
-      "constellation": "Ophiucus",
+      "constellation": "Ophiuchus",
       "rightAscension": "17:01:12.60",
       "declination": "-30:06:44.5",
       "magnitude": 6.5,
@@ -1087,8 +1114,10 @@
     "M64": {
       "code": "M",
       "messierNumber": 64,
-      "name": "Blackeye Galaxy",
-      "alternateNames": [],
+      "name": "Black Eye Galaxy",
+      "alternateNames": [
+        "Sleeping Beauty Galaxy"
+      ],
       "NGC": "NGC 4826",
       "type": "Spiral Galaxy",
       "constellation": "Coma Berenices",
@@ -1240,8 +1269,10 @@
     "M73": {
       "code": "M",
       "messierNumber": 73,
-      "name": "Group of 4 stars",
-      "alternateNames": [],
+      "name": "NGC 6994",
+      "alternateNames": [
+        "Group of four stars"
+      ],
       "NGC": "NGC 6994",
       "type": "Group/Asterism",
       "constellation": "Aquarius",
@@ -1257,7 +1288,7 @@
     "M74": {
       "code": "M",
       "messierNumber": 74,
-      "name": "NGC 628",
+      "name": "Phantom Galaxy",
       "alternateNames": [],
       "NGC": "NGC 628",
       "type": "Spiral Galaxy",
@@ -1312,7 +1343,9 @@
       "code": "M",
       "messierNumber": 77,
       "name": "Cetus A",
-      "alternateNames": [],
+      "alternateNames": [
+        "Squid Galaxy"
+      ],
       "NGC": "NGC 1068",
       "type": "Spiral Galaxy",
       "constellation": "Cetus",
@@ -1576,7 +1609,7 @@
       "magnitude": 6.4,
       "size": "12.2'",
       "distance": 26400,
-      "viewingSeason": "summer",
+      "viewingSeason": "Summer",
       "viewingDifficulty": "Easy",
       "image": "/assets/dso/messier/M92.webp"
     },
@@ -1593,7 +1626,7 @@
       "magnitude": 6,
       "size": "22.0'",
       "distance": 3600,
-      "viewingSeason": "winter",
+      "viewingSeason": "Winter",
       "viewingDifficulty": "Easy",
       "image": "/assets/dso/messier/M93.webp"
     },
@@ -1601,7 +1634,9 @@
       "code": "M",
       "messierNumber": 94,
       "name": "NGC 4736",
-      "alternateNames": [],
+      "alternateNames": [
+        "Croc's Eye Galaxy"
+      ],
       "NGC": "NGC 4736",
       "type": "Spiral Galaxy",
       "constellation": "Canes Venatici",
@@ -1686,7 +1721,9 @@
       "code": "M",
       "messierNumber": 99,
       "name": "NGC 4254",
-      "alternateNames": [],
+      "alternateNames": [
+        "Coma Pinwheel"
+      ],
       "NGC": "NGC 4254",
       "type": "Spiral Galaxy",
       "constellation": "Coma Berenices",
@@ -1825,7 +1862,7 @@
       "alternateNames": [],
       "NGC": "NGC 6171",
       "type": "Globular Cluster",
-      "constellation": "Ophiucus",
+      "constellation": "Ophiuchus",
       "rightAscension": "16:32:31.92",
       "declination": "-13:03:13.1",
       "magnitude": 7.9,
@@ -1839,7 +1876,9 @@
       "code": "M",
       "messierNumber": 108,
       "name": "NGC 3556",
-      "alternateNames": [],
+      "alternateNames": [
+        "Surfboard Galaxy"
+      ],
       "NGC": "NGC 3556",
       "type": "Spiral Galaxy",
       "constellation": "Ursa Major",
@@ -1872,8 +1911,10 @@
     "M110": {
       "code": "M",
       "messierNumber": 110,
-      "name": "Satellite of M31",
-      "alternateNames": [],
+      "name": "NGC 205",
+      "alternateNames": [
+        "Satellite of M31"
+      ],
       "NGC": "NGC 205",
       "type": "Elliptical Galaxy",
       "constellation": "Andromeda",
@@ -1881,7 +1922,7 @@
       "declination": "+41:41:07.1",
       "magnitude": 8.5,
       "size": "17.0' x 9.8'",
-      "distance": 2900000,
+      "distance": 2500000,
       "viewingSeason": "Autumn",
       "viewingDifficulty": "Hard",
       "image": "/assets/dso/messier/M110.webp"

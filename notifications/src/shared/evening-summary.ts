@@ -14,6 +14,10 @@ export interface EveningHour {
   status: string;
   reasons: string[];
   dewRisk: boolean;
+  /** Worst seeing in the hour (1–8), null when unknown. */
+  seeing: number | null;
+  /** Worst transparency in the hour (1–3), null when unknown. */
+  transparency: number | null;
 }
 
 export interface EveningSummary {
@@ -28,6 +32,9 @@ export interface EveningSummary {
   moonUp: boolean;
   dewRisk: boolean;
   durationMinutes: number;
+  seeingMin: number | null;
+  seeingMax: number | null;
+  transparencyMin: number | null;
 }
 
 const reasonLabels: [string, string][] = [
@@ -53,8 +60,11 @@ function skyLabel(cloud: number | null): string {
   return 'Overcast';
 }
 
-function completeValues(slots: Slot[], key: 'cloud' | 'windKmh' | 'temperature'): number[] {
-  const values = slots.map((slot) => slot[key]);
+function completeValues(
+  slots: Slot[],
+  key: 'cloud' | 'windKmh' | 'temperature' | 'seeing' | 'transparency',
+): number[] {
+  const values = slots.map((slot) => slot[key] ?? null);
   return values.every((value): value is number => value !== null && Number.isFinite(value))
     ? values
     : [];
@@ -137,6 +147,8 @@ export function eveningHours(advice: Advice): EveningHour[] {
         : (reasonLabels.find(([reason]) => reasons.includes(reason))?.[1] ?? 'Outside limits'),
       reasons,
       dewRisk: slots.some((slot) => slot.dewRisk),
+      seeing: range(completeValues(slots, 'seeing'))[0],
+      transparency: range(completeValues(slots, 'transparency'))[0],
     };
   });
 }
@@ -250,5 +262,8 @@ export function eveningSummary(advice: Advice): EveningSummary {
     moonUp: slots.some((slot) => slot.moonAltitude > 0),
     dewRisk: slots.some((slot) => slot.dewRisk),
     durationMinutes: Math.round(duration / 60000),
+    seeingMin: range(completeValues(slots, 'seeing'))[0],
+    seeingMax: range(completeValues(slots, 'seeing'))[1],
+    transparencyMin: range(completeValues(slots, 'transparency'))[0],
   };
 }

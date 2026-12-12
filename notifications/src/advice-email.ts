@@ -1,3 +1,4 @@
+import { AuroraNote } from './model';
 import { Advice } from './shared/engine';
 import { eveningHours, eveningSummary } from './shared/evening-summary';
 import { decorateSavedTargets } from './shared/evening-targets';
@@ -7,6 +8,8 @@ import {
   durationLabel,
   hourLabel,
   hourStatus,
+  seeingLabel,
+  transparencyLabel,
   valueRange,
 } from './shared/presentation';
 
@@ -28,7 +31,13 @@ function objectLink(value: string, origin: string): string | null {
   }
 }
 
-export function renderAdvice(a: Advice, link: string, unsubscribe: string, manage: string) {
+export function renderAdvice(
+  a: Advice,
+  link: string,
+  unsubscribe: string,
+  manage: string,
+  aurora?: AuroraNote,
+) {
   const summary = eveningSummary(a),
     hours = eveningHours(a);
   const zone = a.place.timeZone;
@@ -54,8 +63,15 @@ export function renderAdvice(a: Advice, link: string, unsubscribe: string, manag
       valueRange(summary.moonIllumination, summary.moonIllumination, '% illuminated') +
       ' · ' +
       (summary.moonUp ? 'Up during these hours' : 'Below the horizon'),
+    'Seeing ' +
+      seeingLabel(summary.seeingMin, summary.seeingMax) +
+      ' · Transparency ' +
+      transparencyLabel(summary.transparencyMin).toLowerCase(),
   ];
   const warning = summary.dewRisk ? 'Dew may form on equipment during this window.' : '';
+  const auroraLine = aurora
+    ? `Aurora ${aurora.level === 2 ? 'likely' : 'possible'} tonight: Kp up to ${Math.round(aurora.kp)} around ${adviceTime(aurora.time, zone)}. Look ${aurora.level === 2 ? 'up and ' : 'low '}towards the ${aurora.direction} from a dark spot.`
+    : '';
   const hourly = hours.map((hour) => ({
     heading: hourLabel(hour, hours, a) + ' · ' + hour.sky + ' · ' + hourStatus(hour),
     detail:
@@ -64,7 +80,9 @@ export function renderAdvice(a: Advice, link: string, unsubscribe: string, manag
       ' · Wind ' +
       valueRange(hour.windKmh, hour.windKmh, ' km/h') +
       ' · Temperature ' +
-      valueRange(hour.temperature, hour.temperature, ' °C'),
+      valueRange(hour.temperature, hour.temperature, ' °C') +
+      ' · Seeing ' +
+      seeingLabel(hour.seeing, hour.seeing),
     recommended: hour.inBest,
   }));
   const origin = new URL(link).origin;
@@ -89,6 +107,7 @@ export function renderAdvice(a: Advice, link: string, unsubscribe: string, manag
     summary.title + ': ' + window,
     ...conditions,
     warning,
+    auroraLine,
     'Your evening, hour by hour',
     ...hourly.flatMap((h) => [h.heading, h.detail]),
     'What to look for',
@@ -102,7 +121,7 @@ export function renderAdvice(a: Advice, link: string, unsubscribe: string, manag
     '<p style="margin:8px 0;line-height:1.6;' + style + '">' + escape(text) + '</p>';
   const card = (content: string, recommended = false) =>
     '<tr><td style="padding:14px 16px;border-bottom:1px solid #343747;' +
-    (recommended ? 'border-left:3px solid #ebd785;background:#292a32;' : '') +
+    (recommended ? 'background:#292a32;' : '') +
     '">' +
     content +
     '</td></tr>';
@@ -115,7 +134,7 @@ export function renderAdvice(a: Advice, link: string, unsubscribe: string, manag
     '<body style="margin:0;padding:0;background:#14151e;color:#f2f0e9;font-family:Arial,sans-serif;font-size:16px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#14151e"><tr><td align="center">' +
     '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px"><tr><td style="padding:24px 16px;overflow-wrap:anywhere">' +
-    p('✦ STARWATCHR', 'color:#ebd785;font-size:13px;letter-spacing:2px') +
+    p('STARWATCHR', 'color:#ebd785;font-size:13px;letter-spacing:2px') +
     '<h1 style="font-size:28px;line-height:1.2;margin:20px 0 12px">' +
     escape(title) +
     '</h1>' +
@@ -125,7 +144,8 @@ export function renderAdvice(a: Advice, link: string, unsubscribe: string, manag
         p(summary.title, 'color:#ebd785') +
           p(window, 'font-size:26px;font-weight:bold') +
           conditions.map((c) => p(c)).join('') +
-          (warning ? p(warning, 'color:#ebd785') : ''),
+          (warning ? p(warning, 'color:#ebd785') : '') +
+          (auroraLine ? p(auroraLine, 'color:#9fd0b5') : ''),
         true,
       ),
     ) +

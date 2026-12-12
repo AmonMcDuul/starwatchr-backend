@@ -1,6 +1,5 @@
 using System.Net.Mail;
-using System.Security.Cryptography;
-using System.Text;
+using Api.Security;
 using Core.Entities.EmailModels;
 using Core.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -25,21 +24,17 @@ public sealed class NotificationMailController(
 
     private IActionResult? ValidateRelayKey()
     {
-        var expected = configuration["NotificationDelivery:ApiKey"];
-        var supplied = Request.Headers["X-Notification-Key"].ToString();
-
-        if (string.IsNullOrWhiteSpace(expected) || expected.Length < 32)
+        if (!RelayKey.IsConfigured(configuration))
             return StatusCode(503, new { error = "Mail delivery is unavailable." });
 
-        if (!CryptographicOperations.FixedTimeEquals(
-                SHA256.HashData(Encoding.UTF8.GetBytes(expected)),
-                SHA256.HashData(Encoding.UTF8.GetBytes(supplied))))
+        if (!RelayKey.Matches(configuration, Request.Headers[RelayKey.HeaderName].ToString()))
             return Unauthorized();
 
         return null;
     }
 
     [HttpPost]
+    [MailEndpoint(MailEndpointKind.WorkerRelay)]
     [RequestSizeLimit(400000)]
     public async Task<IActionResult> Send([FromBody] NotificationEmail email)
     {
@@ -63,6 +58,11 @@ public sealed class NotificationMailController(
         catch (OperationCanceledException)
         {
             return StatusCode(504, new { error = "Mail delivery timed out." });
+        }
+        catch (ArgumentException)
+        {
+            // Recipient or unsubscribe link rejected right before sending. Not retryable.
+            return BadRequest(new { error = "The message was rejected." });
         }
     }
 }

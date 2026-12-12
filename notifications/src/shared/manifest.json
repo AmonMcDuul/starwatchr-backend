@@ -1,10 +1,11 @@
 {
-  "core.ts": "7255171bed1b8a9cc99d7dcc447ccfc1125e683aabce414207e789744a647796",
-  "data/caldwell.json": "64efb567f50efc1fb15271fdd8dac41b337fbe0d036dcdb7672c0638f4ca088d",
-  "data/messier.json": "bfd0198d49684f1fdfe98186f69dae0cdcd71291e0ab66fafcf027c06c89f282",
+  "aurora.ts": "ea1d5bddcfb0f66bf5d8e76349892313f518d220eafa091f95061fb94f50e2ec",
+  "core.ts": "7ad10b09815caa24db1047a1ee8082c99c368760a0b51d6d65b7bfb59be74eca",
+  "data/caldwell.json": "26a0fdb1a0d4e859666d6ca1806230ffc94482c42d858204f229b5bf61cc0608",
+  "data/messier.json": "9b3c24f3877b132275e718535ffadff0a75926e260dda673092a9cebdd80dca0",
   "engine.ts": "6b546db9c0a42a05f489cedbcddefefd346d03805b489a7a952edb21bd8a3048",
-  "evening-summary.ts": "3cb9745349a4b59fe34e86b17ce2155ff89ad3c84ae1e7665d22577fea63d4b7",
+  "evening-summary.ts": "cdd792efdbad7b4af2a7748d7b4057f88011bb282244aae7bcc683f8615fe6b9",
   "evening-targets.ts": "b5fc79ff12f050034d0681e708bc3303ecf4098a6f530c057a0dc713eca54fe8",
-  "presentation.ts": "6a6acb9fa23c05dd66ab4236c20d77e2a15c839bad91d0812103943f31917a3a",
+  "presentation.ts": "117a918abb0678e527c327f2ff9ffe48ab34d43f7de4ed4d0b75e7333172ec4b",
   "seeing.ts": "1b67297ba9b11ebc56fd1ec81b271b11006794d8ee5f69b8b2f9a19a9ed675dd"
 }

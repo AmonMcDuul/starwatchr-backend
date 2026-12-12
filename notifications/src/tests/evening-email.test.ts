@@ -68,3 +68,15 @@ test('both transactional emails have matching text and HTML actions with escaped
     assert(mail.text.includes('24 hours'));
   }
 });
+
+test('an aurora chance appears in the email and the push, and not without one', async () => {
+  const { pushText } = await import('../delivery');
+  const a = eveningFixture();
+  const aurora = { kp: 6.67, level: 1 as const, time: a.best!.start, direction: 'north' as const };
+  const withAurora = renderAdvice(a, 'https://starwatchr.com/evening#report=x', 'https://w.test/u', 'https://starwatchr.com/alerts', aurora);
+  assert.match(withAurora.text, /Aurora possible tonight: Kp up to 7/);
+  assert.match(withAurora.html, /Aurora possible tonight/);
+  assert.doesNotMatch(render(a).text, /Aurora/);
+  assert.match(pushText(a, aurora).body, /Aurora possible \(Kp 7\)/);
+  assert.doesNotMatch(pushText(a).body, /Aurora/);
+});

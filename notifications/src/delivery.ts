@@ -5,7 +5,7 @@ import webpush from 'web-push';
 import { BackendReadiness, MailServiceError } from './backend-readiness';
 import { Advice } from './shared/engine';
 import { eveningSummary } from './shared/evening-summary';
-import { adviceTime, topTargets, valueRange } from './shared/presentation';
+import { adviceTime, seeingLabel, topTargets, valueRange } from './shared/presentation';
 import { Config, Job, Sender, Subscription } from './model';
 import { Tokens } from './security';
 const escape = (s: string) =>
@@ -64,7 +64,7 @@ export class ProviderSender implements Sender {
         s.push,
         JSON.stringify({
           notification: {
-            ...pushText(a),
+            ...pushText(a, j.aurora),
             icon: this.config.siteUrl + '/assets/img/pwa-icon-192.png',
             tag: 'starwatchr-' + a.night,
             renotify: false,
@@ -97,7 +97,7 @@ export class ProviderSender implements Sender {
         this.config.siteUrl +
         '/evening#report=' +
         this.tokens.sign(j.id, 'report', j.createdAt + 7 * 86400000);
-      message = renderAdvice(j.advice!, link, unsubscribe, manage);
+      message = renderAdvice(j.advice!, link, unsubscribe, manage, j.aurora);
     } else {
       const link = this.config.siteUrl + '/alerts#' + j.kind + '=' + j.token;
       message = renderTransactional(j.kind === 'confirm' ? 'confirm' : 'manage', link);
@@ -133,7 +133,7 @@ export class ProviderSender implements Sender {
 }
 
 /** Push uses the same verdict, window, conditions and top picks as the email and /evening. */
-export function pushText(a: Advice): { title: string; body: string } {
+export function pushText(a: Advice, aurora?: Job['aurora']): { title: string; body: string } {
   const summary = eveningSummary(a),
     zone = a.place.timeZone;
   const window = a.best
@@ -144,8 +144,10 @@ export function pushText(a: Advice): { title: string; body: string } {
     summary.moonIllumination === null
       ? ''
       : 'Moon ' + summary.moonIllumination + '% ' + (summary.moonUp ? 'up' : 'set'),
+    summary.seeingMin === null ? '' : 'Seeing ' + seeingLabel(summary.seeingMin, summary.seeingMax),
   ].filter(Boolean);
   const top = topTargets(a.targets, 2).map((t) => t.name);
+  if (aurora) facts.push(`Aurora ${aurora.level === 2 ? 'likely' : 'possible'} (Kp ${Math.round(aurora.kp)})`);
   return {
     title: 'Tonight in ' + a.place.name + ' · ' + window,
     body: [summary.title + '.', facts.join(' · ') + '.', top.length ? 'Best: ' + top.join(', ') + '.' : '']

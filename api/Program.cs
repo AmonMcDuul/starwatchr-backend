@@ -1,3 +1,4 @@
+using Api.Security;
 using Core.Entities.EmailModels;
 using Core.Interfaces;
 using Infrastructure.Data;
@@ -19,6 +20,7 @@ if (builder.Environment.IsDevelopment())
 // Add services to the container.
 
 builder.Services.AddControllers();
+builder.Services.AddMailProtection();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -63,6 +65,9 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// First: everything after this (rate limiting, HTTPS redirection) needs the real client address.
+app.UseForwardedClientAddress();
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -106,6 +111,9 @@ using (var scope = app.Services.CreateScope())
 app.UseRouting();
 
 app.UseCors("AllowSpecificOrigin");
+
+// After routing (needs the endpoint) and CORS (so 429 responses stay readable for the site).
+app.UseRateLimiter();
 
 if (!app.Environment.IsDevelopment())
 {

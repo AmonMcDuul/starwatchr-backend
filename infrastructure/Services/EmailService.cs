@@ -4,6 +4,7 @@ using System.Net.Mime;
 using System.Text;
 using Core.Entities.EmailModels;
 using Core.Interfaces;
+using Core.Validation;
 using Microsoft.Extensions.Options;
 
 namespace Infrastructure.Services;
@@ -12,25 +13,44 @@ public class EmailService(IOptions<EmailSettings> emailSettings) : IEmailService
 {
     private readonly EmailSettings _settings = emailSettings.Value;
 
-    public async Task SendEmailAsync(string subject, string body)
+    public async Task SendEmailAsync(string subject, string body, CancellationToken cancellationToken = default)
     {
         using var client = CreateClient();
-        using var message = new MailMessage(_settings.FromEmail, _settings.ToEmail, subject, body);
-        await client.SendMailAsync(message);
+        using var message = new MailMessage
+        {
+            From = new MailAddress(_settings.FromEmail),
+            Subject = MailText.Subject(subject),
+            SubjectEncoding = Encoding.UTF8,
+            // Plain text only: user input never ends up in an HTML part.
+            Body = MailText.Body(body),
+            BodyEncoding = Encoding.UTF8,
+            IsBodyHtml = false
+        };
+
+        // The contact recipient always comes from configuration, never from the request.
+        message.To.Add(new MailAddress(_settings.ToEmail));
+        await client.SendMailAsync(message, cancellationToken);
     }
 
     public async Task SendNotificationAsync(
         NotificationEmail email,
         CancellationToken cancellationToken = default)
     {
+        // Checked again here (not only in model validation): exactly one mailbox, added as
+        // a single address object so it can never be read as a comma-separated list.
+        if (!SingleMailbox.TryParse(email.ToEmail, out var recipient))
+            throw new ArgumentException("The recipient must be exactly one email address.", nameof(email));
+
         using var client = CreateClient();
-        using var message = new MailMessage(_settings.FromEmail, email.ToEmail)
+        using var message = new MailMessage
         {
-            Subject = email.Subject,
+            From = new MailAddress(_settings.FromEmail),
+            Subject = MailText.Subject(email.Subject),
             SubjectEncoding = Encoding.UTF8,
             Body = email.Text,
             BodyEncoding = Encoding.UTF8
         };
+        message.To.Add(recipient);
 
         message.AlternateViews.Add(
             AlternateView.CreateAlternateViewFromString(email.Html, Encoding.UTF8, MediaTypeNames.Text.Html));

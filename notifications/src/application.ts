@@ -1,6 +1,8 @@
+import { KpLoader } from './space-weather';
+import { auroraDirection, auroraOutlook } from './shared/aurora';
 import { Store } from './store';
 import { notificationAnalytics } from './analytics';
-import { Config, Subscription, Job, Sender, WeatherLoader, Evaluation } from './model';
+import { Config, Subscription, Job, Sender, WeatherLoader, Evaluation, AuroraNote } from './model';
 import { Tokens, hash, secret, equal, validatePush } from './security';
 import {
   ENGINE_VERSION,
@@ -10,6 +12,7 @@ import {
   buildAdvice,
   Preferences,
   Place,
+  Advice,
 } from './shared/engine';
 const DAY = 86400000;
 export class HttpError extends Error {
@@ -35,6 +38,7 @@ export class NotificationApp {
     private weather: WeatherLoader,
     private sender: Sender,
     private enqueue: (id: string) => Promise<void>,
+    private kp: KpLoader = async () => [],
   ) {
     this.tokens = new Tokens(config.tokenSecret);
   }
@@ -563,8 +567,20 @@ export class NotificationApp {
     if (!advice.best || this.config.mode !== 'live') return;
     const job = this.job('advice', s.id, now, 'advice:' + s.id + ':' + advice.night);
     job.advice = advice;
+    const aurora = await this.auroraTonight(advice);
+    if (aurora) job.aurora = aurora;
     job.expires = Math.min(advice.best.start, now + 3600000);
     if (job.expires > now) await this.createJob(job);
+  }
+  /** Highest aurora chance in the night's dark slots, or undefined; never throws. */
+  private async auroraTonight(advice: Advice): Promise<AuroraNote | undefined> {
+    const dark = advice.slots.filter((slot) => slot.sunAltitude < -12);
+    if (!dark.length) return undefined;
+    const { latitude, longitude } = advice.place;
+    const best = auroraOutlook(await this.kp(), dark[0].start, dark[dark.length - 1].end, latitude, longitude);
+    return best && best.level > 0
+      ? { kp: best.kp, level: best.level as 1 | 2, time: best.time, direction: auroraDirection(latitude, longitude) }
+      : undefined;
   }
   async cleanup(now: number) {
     for (const kind of ['limits', 'usedLinks', 'weather', 'evaluations', 'jobs', 'subscriptions'])

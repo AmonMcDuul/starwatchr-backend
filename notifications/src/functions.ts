@@ -1,3 +1,4 @@
+import { kpLoader } from './space-weather';
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from '@azure/functions';
 import { QueueClient } from '@azure/storage-queue';
 import { AzureStore } from './store';
@@ -5,6 +6,7 @@ import { NotificationApp } from './application';
 import { ProviderSender } from './delivery';
 import { weatherLoader } from './weather';
 import { Config } from './model';
+const kp = kpLoader();
 let instance: Promise<NotificationApp> | undefined;
 function getApp() {
   return (instance ??= (async () => {
@@ -38,6 +40,7 @@ function getApp() {
       async (id) => {
         await queue.sendMessage(Buffer.from(id).toString('base64'));
       },
+      kp,
     );
   })().catch((e) => {
     instance = undefined;
