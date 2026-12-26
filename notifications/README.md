@@ -150,6 +150,8 @@ Set NOTIFICATIONS_API_URL and NOTIFICATIONS_ADMIN_KEY in your shell, then:
 node scripts/review.cjs
 ```
 
+Subscribers can read their own last seven checked nights with GET /subscriptions/{id}/history (date, short reason, window, and whether the message was sent) and send themselves a test with POST /subscriptions/{id}/test. Both need the management credential of that subscription. A test push goes out immediately, is limited to five per hour per device, and marks the device as expired when the push service reports it gone.
+
 Protected GET /admin/evaluations shows the 200 newest decisions and reasons. GET /admin/jobs shows state, attempts and sanitized errors, without email addresses, endpoints, tokens or credentials.
 
 Pending jobs are stored before enqueue. ETag claims prevent concurrent processing. Timer repair re-enqueues jobs after a crash, queue outage or retry delay. Send-time checks cancel advice if preferences changed, the subscription was paused/removed, weather became stale or delivery expired. Retries back off and stop after six claims or a permanent provider error. A provider-accepted message cannot be recalled. Push has no provider idempotency API: a crash after acceptance can produce a repeat, although the stable notification tag replaces the existing displayed notification. Do not claim exactly-once external delivery.

@@ -106,14 +106,17 @@ public static class MailProtection
                 context.Request.Headers[RelayKey.HeaderName].ToString()))
             return RateLimitPartition.GetNoLimiter(string.Empty);
 
-        return RateLimitPartition.GetFixedWindowLimiter("client:" + ClientKey(context), _ =>
+        return PerClientPerHour(context, RequestsPerClientPerHour);
+    }
+
+    internal static RateLimitPartition<string> PerClientPerHour(HttpContext context, int permits) =>
+        RateLimitPartition.GetFixedWindowLimiter("client:" + ClientKey(context), _ =>
             new FixedWindowRateLimiterOptions
             {
-                PermitLimit = RequestsPerClientPerHour,
+                PermitLimit = permits,
                 Window = TimeSpan.FromHours(1),
                 QueueLimit = 0
             });
-    }
 
     private static RateLimitPartition<string> DailyPartition(HttpContext context) =>
         MailEndpoint(context) == MailEndpointKind.PublicContact

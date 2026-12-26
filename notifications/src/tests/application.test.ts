@@ -239,6 +239,32 @@ test('notifications are scheduled by the location, not the server time zone', as
   await c.app.tick(Date.parse('2026-09-18T20:10:00Z'));
   assert(c.queue.length > 0);
 });
+test('a clear window that is already under way at the notification time is still announced', async () => {
+  const c = setup(),
+    s = await active(c);
+  const row = await c.store.get<Subscription>('subscriptions', s.id);
+  // 20:00-02:00 is available; 22:10 local is well inside the window.
+  await c.store.replace(
+    'subscriptions',
+    { ...row!.value, preferences: { ...preferences, notifyMinute: 1320 } },
+    row!.etag,
+  );
+  const late = Date.parse('2026-09-18T20:10:00Z');
+  const app = new NotificationApp(
+    c.store,
+    c.app.config,
+    async () => ({ ...structuredClone(weather), fetchedAt: late }),
+    { send: async (_s, j) => (c.sent.push(j), { providerId: 'late' }) },
+    async (id) => {
+      c.queue.push(id);
+    },
+  );
+  await app.tick(late);
+  while (c.queue.length) await app.process(c.queue.shift()!, late);
+  assert.equal(c.sent.length, 1);
+  assert.equal(c.sent[0].advice!.best!.start, late);
+  assert.ok(c.sent[0].expires <= late + 3600000);
+});
 test('bounce/complaint suppression blocks further delivery', async () => {
   const c = setup();
   await active(c);
@@ -385,4 +411,114 @@ test('delivery failures are visible to operators without exposing secrets', asyn
   assert(!JSON.stringify(result.body).includes('test@example.test'));
   assert(!JSON.stringify(result.body).includes('token'));
   assert.equal((await c.app.handle('GET', 'admin/jobs', {}, 'wrong', now)).status, 401);
+});
+test('the subscriber sees recent checks per night and what became of the message', async () => {
+  const c = setup();
+  const s = await active(c);
+  const read = (bearer = 'credential') =>
+    c.app.handle('GET', 'subscriptions/' + s.id + '/history', {}, bearer, now);
+  assert.deepEqual((await read()).body, { checks: [] });
+  assert.equal((await read('wrong')).status, 401);
+  await c.app.tick(now);
+  await drain(c);
+  const [check, ...older] = (await read()).body.checks;
+  assert.equal(older.length, 0);
+  assert.equal(check.night, '2026-09-18');
+  assert.equal(check.eligible, true);
+  assert.equal(check.message, 'sent');
+  assert(check.window.end > check.window.start);
+  // A later check in the same hour never erases an announced night, and adds no second line.
+  await c.app.tick(now + 600000);
+  while (c.queue.length) await c.app.process(c.queue.shift()!, now + 600000);
+  assert.equal((await read()).body.checks.length, 1);
+  assert.equal((await read()).body.checks[0].checkedAt, check.checkedAt);
+});
+test('a cloudy night is recorded with its reason and without a message', async () => {
+  const c = setup();
+  const s = await active(c);
+  const cloudy = {
+    ...weather,
+    hours: weather.hours.map((hour) => ({ ...hour, cloud: 100, low: 100 })),
+  };
+  const app = new NotificationApp(
+    c.store,
+    c.app.config,
+    async () => cloudy,
+    { send: async () => ({}) },
+    async (id) => {
+      c.queue.push(id);
+    },
+  );
+  await app.tick(now);
+  while (c.queue.length) await app.process(c.queue.shift()!, now);
+  const { checks } = (
+    await app.handle('GET', 'subscriptions/' + s.id + '/history', {}, 'credential', now)
+  ).body;
+  assert.deepEqual(
+    [checks[0].eligible, checks[0].summary, checks[0].window, checks[0].message],
+    [false, 'A cloudy evening', null, 'none'],
+  );
+});
+test('a test push needs the credential, is limited and notices a lost device', async () => {
+  const c = setup();
+  const push = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/test-device',
+    keys: { p256dh: 'a'.repeat(87), auth: 'a'.repeat(22) },
+  };
+  const { body } = await c.app.handle('POST', 'push', { place, preferences, push }, '', now);
+  let tests = 0;
+  let failure: number | undefined;
+  const app = new NotificationApp(
+    c.store,
+    c.app.config,
+    async () => weather,
+    {
+      send: async () => ({}),
+      test: async () => {
+        if (failure) throw Object.assign(new Error('Push'), { statusCode: failure });
+        tests++;
+        return {};
+      },
+    },
+    async () => {},
+  );
+  const send = (bearer = body.credential) =>
+    app.handle('POST', 'subscriptions/' + body.id + '/test', {}, bearer, now);
+  assert.equal((await send('wrong')).status, 401);
+  assert.equal((await send()).status, 200);
+  assert.equal(tests, 1);
+  failure = 500;
+  assert.equal((await send()).status, 502);
+  failure = 410;
+  assert.equal((await send()).status, 410);
+  assert.equal(
+    (await c.store.get<Subscription>('subscriptions', body.id))!.value.state,
+    'expired',
+  );
+  assert.equal((await send()).status, 409);
+});
+test('test pushes stop after five an hour, and email alerts have none', async () => {
+  const c = setup();
+  const s = await active(c);
+  const email = await c.app.handle('POST', 'subscriptions/' + s.id + '/test', {}, 'credential', now);
+  assert.equal(email.status, 400);
+  const push = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/busy-device',
+    keys: { p256dh: 'a'.repeat(87), auth: 'a'.repeat(22) },
+  };
+  const { body } = await c.app.handle('POST', 'push', { place, preferences, push }, '', now);
+  const app = new NotificationApp(
+    c.store,
+    c.app.config,
+    async () => weather,
+    { send: async () => ({}), test: async () => ({}) },
+    async () => {},
+  );
+  const statuses = [];
+  for (let i = 0; i < 6; i++)
+    statuses.push(
+      (await app.handle('POST', 'subscriptions/' + body.id + '/test', {}, body.credential, now))
+        .status,
+    );
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
 });

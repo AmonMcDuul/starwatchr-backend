@@ -21,6 +21,10 @@ if (builder.Environment.IsDevelopment())
 
 builder.Services.AddControllers();
 builder.Services.AddMailProtection();
+builder.Services.AddMetricsProtection();
+// HTTPS responses are safe to compress here: no response holds a secret that another site could
+// request with the visitor's credentials (private data needs a key in a header, not a cookie).
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -67,6 +71,7 @@ var app = builder.Build();
 
 // First: everything after this (rate limiting, HTTPS redirection) needs the real client address.
 app.UseForwardedClientAddress();
+app.UseResponseCompression();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -81,7 +86,8 @@ if (app.Environment.IsDevelopment())
     {
         // this should be configured on the host. See App service > CORS. Values set here must only be used for localhost.
         builder.AllowAnyMethod().AllowAnyHeader().WithOrigins(
-            "http://localhost:4200", "http://localhost:4201")
+            "http://localhost:4200", "http://localhost:4201",
+            "http://localhost:4204", "http://127.0.0.1:4204")
         .AllowCredentials();
     });
 }

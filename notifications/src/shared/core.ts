@@ -1,7 +1,7 @@
 import { Body, Equator, Horizon, Observer, Illumination, MoonPhase } from 'astronomy-engine';
 import { SEEING_LEVELS, SeeingLevel, seeingIndex } from './seeing';
 
-export const ENGINE_VERSION = '1.4.2';
+export const ENGINE_VERSION = '1.4.3';
 export type Profile = 'general' | 'deep-sky' | 'moon-planets';
 export type Equipment = 'eyes' | 'binoculars' | 'telescope';
 export interface Place {
@@ -198,9 +198,6 @@ export function normalizeWeather(api: any, fetchedAt: number): WeatherSnapshot {
     longitude: api.longitude,
     hours,
   };
-}
-export function cloudIndex(value: number | null): number | null {
-  return value === null ? null : Math.min(9, Math.max(1, 1 + Math.round((value / 100) * 8)));
 }
 export function weatherMetrics(w: WeatherHour) {
   // Cloud layers overlap; a weighted average can make an overcast layer look clear.

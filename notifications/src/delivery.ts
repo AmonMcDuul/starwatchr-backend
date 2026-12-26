@@ -52,37 +52,56 @@ export class ProviderSender implements Sender {
   constructor(private config: Config) {
     this.tokens = new Tokens(config.tokenSecret);
   }
+  async test(s: Subscription) {
+    return this.push(
+      s,
+      {
+        title: 'StarWatchr test',
+        body: 'Notifications reach this device. You will hear from us when an evening meets your limits.',
+        tag: 'starwatchr-test',
+        renotify: true,
+      },
+      this.config.siteUrl + '/alerts',
+      300,
+    );
+  }
+  private async push(s: Subscription, text: object, url: string, ttl: number) {
+    if (!this.config.pushEnabled || !s.push)
+      throw Object.assign(new Error('Push disabled'), { status: 400 });
+    const result = await webpush.sendNotification(
+      s.push,
+      JSON.stringify({
+        notification: {
+          ...text,
+          icon: this.config.siteUrl + '/assets/img/pwa-icon-192.png',
+          data: { url, onActionClick: { default: { operation: 'openWindow', url } } },
+        },
+      }),
+      {
+        TTL: ttl,
+        urgency: 'high',
+        timeout: 15000,
+        vapidDetails: {
+          subject: process.env['VAPID_SUBJECT']!,
+          publicKey: this.config.vapidPublicKey,
+          privateKey: process.env['VAPID_PRIVATE_KEY']!,
+        },
+      },
+    );
+    return { providerId: String(result.statusCode) };
+  }
   async send(s: Subscription, j: Job) {
     if (s.channel === 'push') {
-      if (!this.config.pushEnabled || !s.push)
-        throw Object.assign(new Error('Push disabled'), { status: 400 });
       const a = j.advice!,
         best = a.best!;
       const token = this.tokens.sign(j.id, 'report', j.createdAt + 7 * 86400000);
       const url = this.config.siteUrl + '/evening#report=' + token;
-      const result = await webpush.sendNotification(
-        s.push,
-        JSON.stringify({
-          notification: {
-            ...pushText(a, j.aurora),
-            icon: this.config.siteUrl + '/assets/img/pwa-icon-192.png',
-            tag: 'starwatchr-' + a.night,
-            renotify: false,
-            data: { url, onActionClick: { default: { operation: 'openWindow', url } } },
-          },
-        }),
-        {
-          TTL: Math.max(0, Math.min(3600, Math.floor((best.end - Date.now()) / 1000))),
-          urgency: 'high',
-          timeout: 15000,
-          vapidDetails: {
-            subject: process.env['VAPID_SUBJECT']!,
-            publicKey: this.config.vapidPublicKey,
-            privateKey: process.env['VAPID_PRIVATE_KEY']!,
-          },
-        },
+      return this.push(
+        s,
+        { ...pushText(a, j.aurora), tag: 'starwatchr-' + a.night, renotify: false },
+        url,
+        Math.max(0, Math.min(3600, Math.floor((best.end - Date.now()) / 1000))),
       );
-      return { providerId: String(result.statusCode) };
     }
     if (!this.config.emailEnabled || !s.email)
       throw Object.assign(new Error('Email disabled'), { status: 400 });

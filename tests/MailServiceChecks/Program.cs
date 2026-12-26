@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Mail;
@@ -8,6 +9,7 @@ using Core.Entities;
 using Core.Entities.EmailModels;
 using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Text.Json;
 using Core.Interfaces;
 using Infrastructure.Services;
@@ -16,6 +18,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.Options;
 
 var checks = 0;
+var metricsCalls = 0;
 var pickup = Path.Combine(Path.GetTempPath(), "starwatchr-mail-check-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(pickup);
 var settings = new EmailSettings
@@ -25,18 +28,22 @@ var settings = new EmailSettings
 };
 var sender = new PickupEmailService(Options.Create(settings), pickup);
 var key = new string('x', 40);
+var metricsKey = new string('m', 40);
+var queries = new QueryCounter();
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://127.0.0.1:0");
 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
 {
-    ["NotificationDelivery:ApiKey"] = key
+    ["NotificationDelivery:ApiKey"] = key,
+    ["Metrics:ReadKey"] = metricsKey
 });
 builder.Logging.ClearProviders();
 builder.Services.AddSingleton<IEmailService>(sender);
 builder.Services.AddDbContext<SWDbContext>(options =>
-    options.UseSqlite($"Data Source={Path.Combine(pickup, "metrics-test.db")}"));
+    options.UseSqlite($"Data Source={Path.Combine(pickup, "metrics-test.db")}").AddInterceptors(queries));
 builder.Services.AddControllers().AddApplicationPart(typeof(NotificationMailController).Assembly);
 builder.Services.AddMailProtection();
+builder.Services.AddMetricsProtection();
 await using var app = builder.Build();
 app.UseForwardedClientAddress();
 app.UseRouting();
@@ -47,8 +54,10 @@ using (var scope = app.Services.CreateScope())
     var database = scope.ServiceProvider.GetRequiredService<SWDbContext>();
     await database.Database.EnsureCreatedAsync();
     var current = new PageView("recent-browser", DateOnly.FromDateTime(DateTime.UtcNow), "/moon");
+    var earlier = new PageView("earlier-browser", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-120)), "/alerts?token=private#private");
     var old = new PageView("old-browser", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-200)), "/");
-    database.PageViews.AddRange(current, old);
+    database.PageViews.AddRange(current, earlier, old);
+    database.Entry(earlier).Property(p => p.CreatedAt).CurrentValue = DateTime.UtcNow.AddDays(-120);
     database.Entry(old).Property(p => p.CreatedAt).CurrentValue = DateTime.UtcNow.AddDays(-200);
     await database.SaveChangesAsync();
 }
@@ -91,13 +100,94 @@ Check(contact.Contains("To: owner@example.test"), "Contact mail retains configur
 message.ToEmail = "invalid-address";
 var invalid = await client.PostAsJsonAsync("/internal/notification-mail", message);
 Check(invalid.StatusCode == HttpStatusCode.BadRequest, "Invalid recipient rejected before SMTP");
-var recentViews = await client.GetFromJsonAsync<JsonElement>("/metrics/pageviews?days=181");
-Check(recentViews.GetArrayLength() == 1, "Traffic date window excludes older records");
-Check(recentViews[0].GetProperty("day").GetString()!.EndsWith("Z"), "Traffic timestamps explicitly use UTC");
-var allViews = await client.GetFromJsonAsync<JsonElement>("/metrics/pageviews");
-Check(allViews.GetArrayLength() == 2, "Existing unfiltered traffic endpoint remains compatible");
-var invalidWindow = await client.GetAsync("/metrics/pageviews?days=0");
-Check(invalidWindow.StatusCode == HttpStatusCode.BadRequest, "Invalid traffic date window rejected");
+
+// --- Metrics: read key -------------------------------------------------------------------
+foreach (var path in new[] { "/metrics/pageviews", "/metrics/summary" })
+{
+    queries.Count = 0;
+    foreach (var (authorization, name) in new[]
+    {
+        (null, "no key"),
+        ("Bearer " + new string('w', 40), "a wrong key"),
+        ("Bearer " + key, "the mail relay key"),
+        ("Bearer ", "an empty key"),
+        (metricsKey, "a key without the Bearer scheme")
+    })
+        Check(Metrics(path, authorization).StatusCode == HttpStatusCode.Unauthorized, $"{path} returns 401 for {name}");
+    Check(Metrics(path + "?days=0", null).StatusCode == HttpStatusCode.Unauthorized, $"{path} checks the key before the parameters");
+
+    foreach (var configured in new[] { null, "", new string('s', 31), new string(' ', 40) })
+    {
+        app.Configuration["Metrics:ReadKey"] = configured;
+        Check(Metrics(path, "Bearer " + configured).StatusCode == HttpStatusCode.Unauthorized,
+            $"{path} stays closed when the setting is {Printable(configured ?? "missing")}");
+    }
+    app.Configuration["Metrics:ReadKey"] = metricsKey;
+    Check(queries.Count == 0, $"{path} runs no query for rejected calls");
+
+    var authorized = Metrics(path, "Bearer " + metricsKey);
+    Check(authorized.IsSuccessStatusCode && queries.Count == 1, $"{path} accepts the read key");
+    Check(authorized.Headers.CacheControl?.NoStore == true, $"{path} is not cached");
+
+    // --- Metrics: number of days ---
+    Check(Rows(path) == 1, $"{path} defaults to 90 days");
+    Check(Rows(path + "?days=181") == 2, $"{path} returns the requested number of days");
+    Check(Rows(path + "?days=366") == 3, $"{path} accepts 366 days");
+    foreach (var days in new[] { "0", "-1", "367", "all" })
+        Check(Metrics(path + "?days=" + days, "Bearer " + metricsKey).StatusCode == HttpStatusCode.BadRequest,
+            $"{path} rejects days={days}");
+}
+var views = await Metrics("/metrics/pageviews?days=181", "Bearer " + metricsKey).Content.ReadFromJsonAsync<JsonElement>();
+Check(views[0].GetProperty("day").GetString()!.EndsWith("Z"), "Traffic timestamps explicitly use UTC");
+Check(views[1].GetProperty("path").GetString() == "/alerts", "Query and fragment of existing rows are not returned");
+
+// --- Metrics: tracking stays public, as the website calls it ------------------------------
+var visitor = Guid.NewGuid().ToString();
+var today = DateOnly.FromDateTime(DateTime.UtcNow);
+HttpResponseMessage Track(string json, string forwardedFor = "203.0.113.50") =>
+    Send(HttpMethod.Post, "/metrics/pageview", Json(json), forwardedFor, withKey: false);
+string View(string userSeed, string path) => JsonSerializer.Serialize(new { userSeed, day = "2020-01-01", path });
+
+Check(Track(View(visitor, "/solar-system")).IsSuccessStatusCode, "The website's page view is accepted without a key");
+Check(Stored(visitor) is [{ Path: "/solar-system" } row] && row.Day == today, "The server sets the day");
+foreach (var (sent, expected) in new[]
+{
+    ("/", "/"),
+    ("/alerts?token=secret#top", "/alerts"),
+    ("/moon#?x", "/moon"),
+    ("/" + new string('a', 199), "/" + new string('a', 199)),
+    ("/" + new string('a', 200), "/" + new string('a', 199)),
+    ("/evening?" + new string('q', 1000), "/evening")
+})
+{
+    var seed = Guid.NewGuid().ToString();
+    Check(Track(View(seed, sent)).IsSuccessStatusCode && Stored(seed).Single().Path == expected,
+        $"Path {Printable(sent)} is stored as {Printable(expected)}");
+}
+var stored = Rows("/metrics/pageviews");
+foreach (var path in new[] { "", "moon", "?a=/", "https://example.test/", " /moon", "/a\nb" })
+    Check(Track(View(visitor, path)).StatusCode == HttpStatusCode.BadRequest, $"Path rejected: {Printable(path)}");
+foreach (var seed in new[] { "", "legacy-id", visitor + "0", visitor.Replace("-", ""), "{" + visitor + "}", new string('a', 36) })
+    Check(Track(View(seed, "/")).StatusCode == HttpStatusCode.BadRequest, $"Visitor id rejected: {Printable(seed)}");
+foreach (var json in new[] { "not json", "{}", """{"userSeed":null,"path":"/"}""", $$"""{"userSeed":"{{visitor}}","path":null}""" })
+    Check(Track(json).StatusCode == HttpStatusCode.BadRequest, $"Page view rejected: {Printable(json)}");
+Check(Track(View(visitor, "/" + new string('a', 5000))).StatusCode == HttpStatusCode.RequestEntityTooLarge, "Page view above 4 KB returns 413");
+Check(Rows("/metrics/pageviews") == stored, "Rejected page views are not stored");
+
+// --- Metrics: rate limits ----------------------------------------------------------------
+for (var i = 0; i < MetricsProtection.PageViewsPerClientPerHour; i++)
+    if (Track("{}", "198.51.100.50").StatusCode != HttpStatusCode.BadRequest)
+        throw new InvalidOperationException($"Page view {i + 1} was limited too early");
+Check(Track(View(visitor, "/"), "198.51.100.50").StatusCode == HttpStatusCode.TooManyRequests,
+    $"Page view {MetricsProtection.PageViewsPerClientPerHour + 1} within the hour returns 429");
+Check(Track(View(visitor, "/"), "198.51.100.51").IsSuccessStatusCode, "Page views from another IP are not affected");
+Check(Metrics("/metrics/pageviews", "Bearer " + metricsKey, "198.51.100.50").IsSuccessStatusCode, "Reading has its own limit");
+for (var i = 0; i < MetricsProtection.ReadsPerClientPerHour; i++)
+    if (Metrics("/metrics/pageviews", null, "198.51.100.52").StatusCode != HttpStatusCode.Unauthorized)
+        throw new InvalidOperationException($"Metrics read {i + 1} was limited too early");
+var limitedRead = Metrics("/metrics/summary", "Bearer " + metricsKey, "198.51.100.52");
+Check(limitedRead.StatusCode == HttpStatusCode.TooManyRequests && limitedRead.Headers.RetryAfter is not null,
+    $"Metrics read {MetricsProtection.ReadsPerClientPerHour + 1} within the hour returns 429 (rejected calls count)");
 
 // --- Recipient: exactly one bare mailbox -------------------------------------------------
 string[] rejectedRecipients =
@@ -193,7 +283,7 @@ var limited = Contact("""{"subject":"s","body":"b"}""", "198.51.100.10");
 Check(limited.StatusCode == HttpStatusCode.TooManyRequests, "Request 11 from the same IP returns 429 (invalid requests count)");
 Check(limited.Headers.RetryAfter is not null, "429 carries Retry-After");
 Check(Send(HttpMethod.Get, "/Email/setalive", null, "198.51.100.10").IsSuccessStatusCode, "setalive keeps working for a limited IP");
-Check(Send(HttpMethod.Get, "/metrics/pageviews", null, "198.51.100.10").IsSuccessStatusCode, "Other endpoints keep working for a limited IP");
+Check(Metrics("/metrics/pageviews", "Bearer " + metricsKey, "198.51.100.10").IsSuccessStatusCode, "Other endpoints keep working for a limited IP");
 Check(Send(HttpMethod.Options, "/Email/send", null, "198.51.100.10").StatusCode != HttpStatusCode.TooManyRequests, "OPTIONS is not rate limited");
 Check(Contact(invalidContact, "198.51.100.11").StatusCode == HttpStatusCode.BadRequest, "Another IP is not affected");
 
@@ -225,6 +315,24 @@ Check(last.StatusCode == HttpStatusCode.TooManyRequests && contactPassed == Mail
 await app.StopAsync();
 Console.WriteLine($"{checks} API integration checks passed; isolated database and local email capture only.");
 
+// Without forwardedFor every call gets its own address, so that only the rate limit checks hit a limit.
+HttpResponseMessage Metrics(string path, string? authorization, string? forwardedFor = null)
+{
+    using var request = new HttpRequestMessage(HttpMethod.Get, path);
+    request.Headers.TryAddWithoutValidation("X-Forwarded-For", forwardedFor ?? $"10.2.{metricsCalls / 250}.{metricsCalls++ % 250}");
+    if (authorization is not null) request.Headers.TryAddWithoutValidation("Authorization", authorization);
+    return client.Send(request);
+}
+
+int Rows(string path) =>
+    Metrics(path, "Bearer " + metricsKey).Content.ReadFromJsonAsync<JsonElement>().Result.GetArrayLength();
+
+PageView[] Stored(string userSeed)
+{
+    using var scope = app.Services.CreateScope();
+    return [.. scope.ServiceProvider.GetRequiredService<SWDbContext>().PageViews.Where(p => p.UserSeed == userSeed)];
+}
+
 HttpResponseMessage Send(HttpMethod method, string path, HttpContent? content, string forwardedFor, bool withKey = true)
 {
     using var request = new HttpRequestMessage(method, path) { Content = content };
@@ -252,6 +360,18 @@ void Check(bool condition, string description)
     if (!condition) throw new InvalidOperationException(description);
     checks++;
     Console.WriteLine("PASS " + description);
+}
+
+sealed class QueryCounter : DbCommandInterceptor
+{
+    public int Count { get; set; }
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        Count++;
+        return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+    }
 }
 
 sealed class PickupEmailService(IOptions<EmailSettings> settings, string directory) : EmailService(settings)

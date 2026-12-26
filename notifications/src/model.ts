@@ -62,6 +62,19 @@ export interface Evaluation {
   version: string;
   expires: number;
 }
+/** What the last evenings brought, newest first: shown to the subscriber on the alerts page. */
+export interface CheckHistory {
+  id: string;
+  checks: NightCheck[];
+  expires: number;
+}
+export interface NightCheck {
+  night: string;
+  checkedAt: number;
+  eligible: boolean;
+  summary: string;
+  window: { start: number; end: number } | null;
+}
 export interface Config {
   siteUrl: string;
   apiUrl: string;
@@ -79,5 +92,7 @@ export interface DeliveryResult {
 export interface Sender {
   prepare?(subscription: Subscription): Promise<{ backendWakeMs?: number }>;
   send(subscription: Subscription, job: Job): Promise<DeliveryResult>;
+  /** A push without advice, so somebody can see that this device really receives messages. */
+  test?(subscription: Subscription): Promise<DeliveryResult>;
 }
 export type WeatherLoader = (place: Place, now: number) => Promise<WeatherSnapshot>;

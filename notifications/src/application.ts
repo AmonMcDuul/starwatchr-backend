@@ -2,8 +2,9 @@ import { KpLoader } from './space-weather';
 import { auroraDirection, auroraOutlook } from './shared/aurora';
 import { Store } from './store';
 import { notificationAnalytics } from './analytics';
-import { Config, Subscription, Job, Sender, WeatherLoader, Evaluation, AuroraNote } from './model';
+import { Config, Subscription, Job, Sender, WeatherLoader, Evaluation, AuroraNote, CheckHistory } from './model';
 import { Tokens, hash, secret, equal, validatePush } from './security';
+import { eveningSummary } from './shared/evening-summary';
 import {
   ENGINE_VERSION,
   validatePlace,
@@ -15,6 +16,8 @@ import {
   Advice,
 } from './shared/engine';
 const DAY = 86400000;
+/** Nights kept for the subscriber's own overview. */
+const HISTORY_NIGHTS = 7;
 export class HttpError extends Error {
   constructor(
     public status: number,
@@ -564,13 +567,91 @@ export class NotificationApp {
       expires: now + 14 * DAY,
     };
     await this.store.create('evaluations', evaluation);
+    // The overview is an extra: a problem with it must never hold back the message itself.
+    await this.remember(s.id, advice, now).catch(() => {});
     if (!advice.best || this.config.mode !== 'live') return;
     const job = this.job('advice', s.id, now, 'advice:' + s.id + ':' + advice.night);
     job.advice = advice;
     const aurora = await this.auroraTonight(advice);
     if (aurora) job.aurora = aurora;
-    job.expires = Math.min(advice.best.start, now + 3600000);
-    if (job.expires > now) await this.createJob(job);
+    // A window already under way starts at "now"; bounding by its start would silently drop it.
+    job.expires = Math.min(advice.best.end, now + 3600000);
+    await this.createJob(job);
+  }
+  /** One line per night. A later, worse forecast does not erase that a night was announced. */
+  private async remember(id: string, advice: Advice, now: number) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const row = await this.store.get<CheckHistory>('history', id);
+      const checks = row?.value.checks ?? [];
+      if (checks.some((check) => check.night === advice.night && check.eligible)) return;
+      const value: CheckHistory = {
+        id,
+        checks: [
+          {
+            night: advice.night,
+            checkedAt: now,
+            eligible: !!advice.best,
+            summary: eveningSummary(advice).title,
+            window: advice.best ? { start: advice.best.start, end: advice.best.end } : null,
+          },
+          ...checks.filter((check) => check.night !== advice.night),
+        ]
+          .sort((a, b) => b.night.localeCompare(a.night))
+          .slice(0, HISTORY_NIGHTS),
+        expires: now + 14 * DAY,
+      };
+      if (
+        row
+          ? await this.store.replace('history', value, row.etag)
+          : await this.store.create('history', value)
+      )
+        return;
+    }
+  }
+  /** The last checked nights of one subscription, with what became of each message. */
+  private async history(id: string) {
+    const checks = (await this.store.get<CheckHistory>('history', id))?.value.checks ?? [];
+    return {
+      checks: await Promise.all(
+        checks.map(async (check) => {
+          const job = check.eligible
+            ? await this.store.get<Job>('jobs', hash('advice:' + id + ':' + check.night))
+            : null;
+          return {
+            ...check,
+            message: !job
+              ? 'none'
+              : job.value.state === 'sending'
+                ? 'pending'
+                : (job.value.state as 'pending' | 'sent' | 'failed' | 'cancelled'),
+          };
+        }),
+      ),
+    };
+  }
+  /** Sends right away, so the page can say whether the push service accepted it. */
+  private async sendTest(id: string, bearer: string, now: number) {
+    const row = await this.authorize(id, bearer, now);
+    if (row.value.channel !== 'push' || !this.sender.test || !this.config.pushEnabled)
+      throw new HttpError(400, 'A test is only available for device notifications.');
+    if (!['active', 'paused'].includes(row.value.state))
+      throw new HttpError(409, 'This device is no longer registered. Enable notifications again.');
+    await this.rate('test:' + id, 5, 3600000, now);
+    await this.rate('test-total', 200, 3600000, now);
+    try {
+      await this.sender.test(row.value);
+    } catch (error: any) {
+      const status = error.statusCode ?? error.status;
+      if (status !== 404 && status !== 410)
+        throw new HttpError(502, 'The push service did not accept the test. Please try again later.');
+      await this.store.replace(
+        'subscriptions',
+        { ...row.value, state: 'expired', updatedAt: now, expires: now + 30 * DAY },
+        row.etag,
+      );
+      throw new HttpError(410, 'This device is no longer registered. Enable notifications again.');
+    }
+    return { message: 'Test sent. It should appear within a few seconds.' };
   }
   /** Highest aurora chance in the night's dark slots, or undefined; never throws. */
   private async auroraTonight(advice: Advice): Promise<AuroraNote | undefined> {
@@ -583,7 +664,15 @@ export class NotificationApp {
       : undefined;
   }
   async cleanup(now: number) {
-    for (const kind of ['limits', 'usedLinks', 'weather', 'evaluations', 'jobs', 'subscriptions'])
+    for (const kind of [
+      'limits',
+      'usedLinks',
+      'weather',
+      'evaluations',
+      'history',
+      'jobs',
+      'subscriptions',
+    ])
       for await (const row of this.store.list<{ id: string; expires?: number }>(kind)) {
         if (row.value.expires && row.value.expires < now)
           try {
@@ -632,6 +721,13 @@ export class NotificationApp {
         if (!job?.value.advice) throw new HttpError(404, 'This report has expired.');
         return { status: 200, body: job.value.advice };
       }
+      const extra = /^subscriptions\/([a-f0-9]{64})\/(history|test)$/.exec(path);
+      if (extra?.[2] === 'history' && method === 'GET') {
+        await this.authorize(extra[1], bearer, now);
+        return { status: 200, body: await this.history(extra[1]) };
+      }
+      if (extra?.[2] === 'test' && method === 'POST')
+        return { status: 200, body: await this.sendTest(extra[1], bearer, now) };
       const match = /^subscriptions\/([a-f0-9]{64})$/.exec(path);
       if (match) {
         if (method === 'GET')

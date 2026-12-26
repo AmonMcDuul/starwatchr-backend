@@ -59,7 +59,7 @@ const MAX_TARGETS = 12;
  * any telescope rise a little, objects that usually disappoint (an asterism, a double star,
  * sparse clusters) sink. Small values; altitude, Moon and darkness still decide.
  */
-const QUALITY: Record<string, number> = {
+export const QUALITY: Record<string, number> = {
   M31: 12,
   M42: 12,
   M45: 10,
